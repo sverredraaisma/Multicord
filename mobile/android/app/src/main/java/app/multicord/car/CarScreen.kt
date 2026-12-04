@@ -5,7 +5,6 @@ import android.app.Presentation
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Resources
-import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.util.Log
@@ -20,6 +19,7 @@ import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -34,8 +34,10 @@ import app.multicord.shell.Theme
  * Multicord on Android Auto's screen: the phone's pages (the shell page's bar and drawer over the chat view)
  * drawn on the car's map surface. A private virtual display renders into that surface, and a Presentation on
  * it holds the same layout the phone's activity has (ScreenLayout); the Hub moves the WebViews here whenever
- * the phone's activity is not in front, and back when it is. Android Auto's template over the surface has a
- * Back button, which goes back as the phone's back does. Nothing reaches the car's touch screen yet.
+ * the phone's activity is not in front, and back when it is. The pages take the whole surface: Android Auto's
+ * navigation template must carry an action strip with an action, here a small back arrow (going back as the
+ * phone's back does) floating over the pages' top corner; keeping the pages clear of it (its stable area) cost
+ * a column of the screen as wide as the button, all the way down. Nothing reaches the car's touch screen yet.
  */
 class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, DefaultLifecycleObserver {
     private val hub: Hub? = (carContext.applicationContext as MulticordApp).hubIfSupported()
@@ -43,11 +45,6 @@ class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, D
     private var presentation: Presentation? = null
     private var layout: ScreenLayout? = null
     private var frame: ScaledFrame? = null
-    /** The part of the surface Android Auto keeps clear of its own controls, once it says. */
-    private var stableArea: Rect? = null
-    /** The surface's size in pixels. */
-    private var width = 0
-    private var height = 0
     private var theme = "system"
 
     /** What the Hub sees: a screen that shows the pages and has no pickers, browser or leaving of its own. */
@@ -105,7 +102,8 @@ class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, D
     }
 
     override fun onGetTemplate(): Template {
-        val back = Action.Builder().setTitle("Back").setOnClickListener { hub?.back() }.build()
+        // An icon alone: the smallest action the template takes.
+        val back = Action.Builder().setIcon(CarIcon.BACK).setOnClickListener { hub?.back() }.build()
         return NavigationTemplate.Builder()
             .setActionStrip(ActionStrip.Builder().addAction(back).build())
             .build()
@@ -122,8 +120,6 @@ class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, D
         // A private display: only this app's windows, never mirrored anywhere else.
         val display = manager.createVirtualDisplay("Multicord on Android Auto", container.width, container.height, density, surface, 0)
         this.display = display
-        width = container.width
-        height = container.height
         val presentation = Presentation(carContext, display.display)
         val layout = ScreenLayout(presentation.context, "Multicord is open on the phone.")
         this.layout = layout
@@ -139,31 +135,13 @@ class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, D
             release()
             return
         }
-        stableArea?.let(::pad)
         paint()
         Log.i(TAG, "[car] showing on a ${container.width}x${container.height} surface at ${container.dpi} dpi, the pages at ${frame.scale}x")
         hub.attachCar(screen, presentation.context)
     }
 
-    override fun onStableAreaChanged(stableArea: Rect) {
-        Log.i(TAG, "[car] stable area $stableArea")
-        this.stableArea = stableArea
-        pad(stableArea)
-    }
-
-    override fun onVisibleAreaChanged(visibleArea: Rect) {
-        Log.i(TAG, "[car] visible area $visibleArea")
-    }
-
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         release()
-    }
-
-    /** The pages keep to the part of the surface Android Auto keeps clear. */
-    private fun pad(area: Rect) {
-        val frame = frame ?: return
-        if (area.isEmpty || area.right > width || area.bottom > height) return
-        frame.setPadding(area.left, area.top, width - area.right, height - area.bottom)
     }
 
     private fun paint() {
@@ -181,7 +159,7 @@ class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, D
     }
 
     /**
-     * Holds the pages laid out `scale` times the size it has and drawn that much smaller, inside its padding:
+     * Holds the pages laid out `scale` times the size it has and drawn that much smaller:
      * the pages get the phone's density in pixels the car's screen has fewer of.
      */
     private class ScaledFrame(context: Context, val scale: Float) : FrameLayout(context) {
