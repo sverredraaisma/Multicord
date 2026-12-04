@@ -17,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ProfileStore
+import androidx.webkit.ScriptHandler
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebSettingsCompat
@@ -83,6 +84,8 @@ class DiscordView(
     private val usbCamera = CameraLink(DiscordPolicy.ORIGIN, camera).also { it.setEnabled(DiscordPolicy.usbCamera(settings), null) }
     private var mediaLive = false
     private var ownMetadata: UserAgentMetadata? = null
+    /** discord-viewport.js, while the desktop site is on. */
+    private var viewportScript: ScriptHandler? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     fun start() {
@@ -127,6 +130,9 @@ class DiscordView(
         if (desktopSite) settings.userAgentString = DiscordPolicy.desktopUserAgent(settings.userAgentString)
         settings.useWideViewPort = desktopSite
         settings.loadWithOverviewMode = desktopSite
+        // Discord asks for the device width's layout, too narrow for its desktop one: a wider one, scaled to fit.
+        viewportScript?.remove()
+        viewportScript = if (desktopSite) WebViewCompat.addDocumentStartJavaScript(view, asset("web/mobile/discord-viewport.js"), setOf(DiscordPolicy.ORIGIN)) else null
         if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             // The WebView's own client hints, kept before any change, to go back to.
             val own = ownMetadata ?: WebSettingsCompat.getUserAgentMetadata(settings).also { ownMetadata = it }
@@ -224,6 +230,8 @@ class DiscordView(
         }
         webView = null
         proxy = null
+        // Its scripts went with the WebView.
+        viewportScript = null
         usbCamera.close()
         if (mediaLive) media(audio = false, video = false)
     }

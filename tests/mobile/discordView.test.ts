@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options {"url": "https://discord.com/channels/@me"}
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isMediaUse, MEDIA_EVENT, startDiscordPage, startDiscordRelay, watchMedia, type DiscordListener } from "../../src/mobile/discordView";
+import { desktopViewport, DESKTOP_MIN_WIDTH, isMediaUse, MEDIA_EVENT, startDiscordPage, startDiscordRelay, watchMedia, widenViewport, type DiscordListener } from "../../src/mobile/discordView";
 import { PUBLISH_DELAY_MS } from "../../src/preload/discord/index";
 import { STYLE_ID } from "../../src/preload/discord/dom";
 import { NOTIFY_CLICK_EVENT, NOTIFY_EVENT, SCREEN_AUDIO_END_EVENT } from "../../src/shared/ipc";
@@ -175,5 +175,84 @@ describe("startDiscordPage", () => {
   it("runs the main-world scripts in Discord's own top frame only", () => {
     expect(startDiscordPage(fakeWindow("https://evil.example/"))).toBe(false);
     expect(startDiscordPage(window)).toBe(true);
+  });
+});
+
+describe("desktopViewport", () => {
+  it("widens a phone's screen to the desktop layout's width, scaled to fit", () => {
+    expect(desktopViewport(360)).toBe(`width=${DESKTOP_MIN_WIDTH}, initial-scale=0.5, minimum-scale=0.5, maximum-scale=3`);
+    expect(desktopViewport(412)).toBe(`width=${DESKTOP_MIN_WIDTH}, initial-scale=0.572, minimum-scale=0.572, maximum-scale=3`);
+  });
+
+  it("leaves screens wide enough, and nonsense, to the device's own", () => {
+    expect(desktopViewport(DESKTOP_MIN_WIDTH)).toBeNull();
+    expect(desktopViewport(1280)).toBeNull();
+    expect(desktopViewport(0)).toBeNull();
+    expect(desktopViewport(Number.NaN)).toBeNull();
+  });
+});
+
+describe("widenViewport", () => {
+  const OWN = "width=device-width, initial-scale=1.0, maximum-scale=3.0";
+  const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+  function viewportWindow(width: number, href = "https://discord.com/app") {
+    const listeners: Array<() => void> = [];
+    const win = {
+      location: { href },
+      screen: { width },
+      MutationObserver: window.MutationObserver,
+      addEventListener: (type: string, cb: () => void) => {
+        if (type === "orientationchange") listeners.push(cb);
+      },
+    } as unknown as Window & { top: Window; screen: { width: number } };
+    win.top = win;
+    return { win, turn: (to: number) => ((win.screen.width = to), listeners.forEach((cb) => cb())) };
+  }
+
+  let doc: Document;
+  const content = () => doc.querySelector('meta[name="viewport"]')?.getAttribute("content");
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    // A document of its own per test: each call leaves its observer on the one it was given.
+    doc = document.implementation.createHTMLDocument("Discord");
+  });
+
+  it("sets Discord's viewport tag to the desktop width, also when it comes after the script", async () => {
+    const { win } = viewportWindow(360);
+    expect(widenViewport(doc, win)).toBe(true);
+    doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
+    await flush();
+    expect(content()).toBe(desktopViewport(360));
+  });
+
+  it("keeps it when Discord writes the tag again, and gives Discord's back on a screen wide enough", async () => {
+    doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
+    const { win, turn } = viewportWindow(360);
+    widenViewport(doc, win);
+    expect(content()).toBe(desktopViewport(360));
+    doc.querySelector("meta")!.setAttribute("content", OWN);
+    await flush();
+    expect(content()).toBe(desktopViewport(360));
+    turn(800);
+    expect(content()).toBe(OWN);
+    turn(360);
+    expect(content()).toBe(desktopViewport(360));
+  });
+
+  it("adds a tag where the page has none, and leaves a wide screen's tag alone", () => {
+    widenViewport(doc, viewportWindow(360).win);
+    expect(content()).toBe(desktopViewport(360));
+    doc = document.implementation.createHTMLDocument("Discord");
+    doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
+    widenViewport(doc, viewportWindow(1024).win);
+    expect(content()).toBe(OWN);
+  });
+
+  it("does nothing outside Discord's own top frame", () => {
+    doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
+    expect(widenViewport(doc, viewportWindow(360, "https://evil.example/").win)).toBe(false);
+    expect(content()).toBe(OWN);
   });
 });

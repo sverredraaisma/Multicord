@@ -147,6 +147,60 @@ export function watchMedia(win: Window, eventName: string): void {
   };
 }
 
+/**
+ * The narrowest layout the desktop site gets, in CSS pixels. Discord's page asks for the device's width
+ * (`width=device-width`), about 360 on a phone, where its desktop layout puts the channel list across the whole
+ * screen and leaves the chat no room; at 720 the list and the chat sit side by side, scaled to half size.
+ */
+export const DESKTOP_MIN_WIDTH = 720;
+
+/** The viewport the desktop site asks for on a screen `screenWidth` CSS pixels wide; null where the device's own fits. */
+export function desktopViewport(screenWidth: number): string | null {
+  if (!(screenWidth > 0) || screenWidth >= DESKTOP_MIN_WIDTH) return null;
+  const scale = Math.round((screenWidth / DESKTOP_MIN_WIDTH) * 1000) / 1000;
+  return `width=${DESKTOP_MIN_WIDTH}, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=3`;
+}
+
+/**
+ * The desktop site's layout width (native code's document-start script, only while "Desktop site" is on):
+ * Discord's viewport tag is set to DESKTOP_MIN_WIDTH where the screen is narrower, and kept so when Discord
+ * writes it again or the phone turns (in landscape the device's width may fit, and Discord's own tag stays).
+ * Only the page's viewport tag is touched; a browser API only, nothing of Discord's.
+ */
+export function widenViewport(doc: Document, win: Window): boolean {
+  if (!isDiscordTop(win)) return false;
+  // Discord's own content, to put back where the screen is wide enough.
+  let own: string | null = null;
+  let ours: string | null = null;
+  const apply = (): void => {
+    const wanted = desktopViewport(win.screen?.width ?? 0);
+    let meta = doc.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta) {
+      if (!wanted || !doc.head) return;
+      meta = doc.createElement("meta");
+      meta.name = "viewport";
+      doc.head.append(meta);
+    }
+    const current = meta.getAttribute("content");
+    if (current !== ours) own = current;
+    ours = wanted ?? own ?? "width=device-width, initial-scale=1";
+    if (current !== ours) meta.setAttribute("content", ours);
+  };
+  // The tag comes with Discord's HTML, after this script; changes to it after that are watched on the tag alone.
+  const observer = new (win as Window & typeof globalThis).MutationObserver(apply);
+  observer.observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ["content"] });
+  doc.addEventListener("DOMContentLoaded", () => {
+    apply();
+    observer.disconnect();
+    const meta = doc.querySelector('meta[name="viewport"]');
+    if (meta) observer.observe(meta, { attributes: true, attributeFilter: ["content"] });
+  });
+  win.addEventListener("orientationchange", apply);
+  win.screen?.orientation?.addEventListener?.("change", apply);
+  apply();
+  return true;
+}
+
 /** The main-world half, from native code's document-start script: the desktop's main-world scripts, and the media watch. */
 export function startDiscordPage(win: Window): boolean {
   if (!isDiscordTop(win)) return false;

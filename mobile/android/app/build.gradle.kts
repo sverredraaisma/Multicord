@@ -189,7 +189,7 @@ val bundleWeb = tasks.register<BundleWeb>("bundleWeb") {
     // The module table, the Discord view's document-start scripts (src/mobile/discordView.ts) and the USB camera's
     // page patch (src/mobile/usbCamera.ts), in web/mobile.
     // The Public Suffix List for the voice-host rule (PublicSuffixList.kt), as the desktop bundles it.
-    mobile.from(listOf("modules.json", "discord-page.js", "discord-relay.js", "usb-camera.js", "public_suffix_list.dat").map { distDir.resolve("mobile/$it") })
+    mobile.from(listOf("modules.json", "discord-page.js", "discord-relay.js", "discord-viewport.js","usb-camera.js", "public_suffix_list.dat").map { distDir.resolve("mobile/$it") })
     outputDir.set(layout.buildDirectory.dir("generated/web"))
 }
 
