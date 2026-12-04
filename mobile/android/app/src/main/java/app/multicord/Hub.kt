@@ -242,6 +242,11 @@ class Hub(private val app: Context) : EngineUi, WebClientView.Ui {
         if (booted) event("back") else screen?.leave()
     }
 
+    /** A menu button of native code's (Android Auto's, over the bar's own): the shell page's drawer opens or closes. */
+    fun menu() {
+        if (booted) event("menu")
+    }
+
     // The shell page --------------------------------------------------------------------------------------
 
     /** The page (re)loaded and asks for its files: whatever ran before stops, as the page starts it again. */

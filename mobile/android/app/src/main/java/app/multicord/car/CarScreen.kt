@@ -19,13 +19,16 @@ import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import app.multicord.Hub
 import app.multicord.MulticordApp
+import app.multicord.R
 import app.multicord.call.Call
 import app.multicord.shell.ScreenLayout
 import app.multicord.shell.Theme
@@ -35,9 +38,10 @@ import app.multicord.shell.Theme
  * drawn on the car's map surface. A private virtual display renders into that surface, and a Presentation on
  * it holds the same layout the phone's activity has (ScreenLayout); the Hub moves the WebViews here whenever
  * the phone's activity is not in front, and back when it is. The pages take the whole surface: Android Auto's
- * navigation template must carry an action strip with an action, here a small back arrow (going back as the
- * phone's back does) floating over the pages' top corner; keeping the pages clear of it (its stable area) cost
- * a column of the screen as wide as the button, all the way down. Nothing reaches the car's touch screen yet.
+ * navigation template must carry an action strip with an action, here a small menu button floating over the
+ * pages' top corner, where it covers the bar's own menu button and does what that does (the drawer opens or
+ * closes); keeping the pages clear of it (its stable area) cost a column of the screen as wide as the button,
+ * all the way down. Nothing reaches the car's touch screen yet.
  */
 class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, DefaultLifecycleObserver {
     private val hub: Hub? = (carContext.applicationContext as MulticordApp).hubIfSupported()
@@ -102,10 +106,11 @@ class CarScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback, D
     }
 
     override fun onGetTemplate(): Template {
-        // An icon alone: the smallest action the template takes.
-        val back = Action.Builder().setIcon(CarIcon.BACK).setOnClickListener { hub?.back() }.build()
+        // An icon alone, the smallest action the template takes, over the bar's own menu button and doing what it does.
+        val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_menu)).setTint(CarColor.DEFAULT).build()
+        val menu = Action.Builder().setIcon(icon).setOnClickListener { hub?.menu() }.build()
         return NavigationTemplate.Builder()
-            .setActionStrip(ActionStrip.Builder().addAction(back).build())
+            .setActionStrip(ActionStrip.Builder().addAction(menu).build())
             .build()
     }
 

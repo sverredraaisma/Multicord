@@ -128,6 +128,7 @@
       { "type": "title", "instance": "element", "title": { "$repeat": "t", "times": "MAX_TEXT" } },
       { "type": "appVisible", "visible": false },
       { "type": "back" },
+      { "type": "menu" },
       { "type": "openNotification", "instance": "matrix", "target": "!room:x.org" },
       { "type": "openNotification", "instance": "matrix", "target": "t", "railKey": "dm:t" },
       { "type": "discordState", "instance": "dc", "state": { "guilds": [], "badge": { "unread": false, "mentions": 0 } } },

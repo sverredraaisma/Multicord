@@ -394,6 +394,10 @@ export class MobileShell {
       case "back":
         this.back();
         return;
+      // As the bar's own menu button does.
+      case "menu":
+        this.setDrawer(!this.drawer);
+        return;
       case "openNotification": {
         const { instance, target, railKey } = event;
         const n: PlatformNotification = railKey === undefined ? { title: "", body: "", target } : { title: "", body: "", target, railKey };

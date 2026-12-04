@@ -100,6 +100,8 @@ export type NativeEvent =
   | { type: "appVisible"; visible: boolean }
   /** The user pressed back, and the shown chat view had nothing to go back to. */
   | { type: "back" }
+  /** The user pressed the menu button native code shows (Android Auto's, over the bar's own): the drawer opens or closes. */
+  | { type: "menu" }
   /** The user tapped a notification. */
   | { type: "openNotification"; instance: string; target: string; railKey?: string };
 
@@ -197,6 +199,7 @@ export function isNativeEvent(value: unknown): value is NativeEvent {
     case "appVisible":
       return typeof value.visible === "boolean";
     case "back":
+    case "menu":
       return true;
     case "openNotification":
       return isInstanceId(value.instance) && isText(value.target, MAX_KEY, 1) && optional(value.railKey, (v) => isText(v, MAX_KEY, 1));

@@ -521,6 +521,14 @@ describe("navigation", () => {
     expect(warn).toHaveBeenCalledWith("[drawer] could not open tg:s: boom");
   });
 
+  it("opens and closes the drawer on native code's menu button", async () => {
+    const { emit, last } = await started();
+    await emit({ type: "menu" });
+    expect(last().drawer).toBe(true);
+    await emit({ type: "menu" });
+    expect(last().drawer).toBe(false);
+  });
+
   it("goes back from the drawer, then the settings page, then out of the app", async () => {
     const { shell, emit, last, of } = await started();
     shell.setDrawer(true);
