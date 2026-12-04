@@ -200,14 +200,14 @@ describe("widenViewport", () => {
     const listeners: Array<() => void> = [];
     const win = {
       location: { href },
-      screen: { width },
+      outerWidth: width,
       MutationObserver: window.MutationObserver,
       addEventListener: (type: string, cb: () => void) => {
-        if (type === "orientationchange") listeners.push(cb);
+        if (type === "resize") listeners.push(cb);
       },
-    } as unknown as Window & { top: Window; screen: { width: number } };
+    } as unknown as Window & { top: Window; outerWidth: number };
     win.top = win;
-    return { win, turn: (to: number) => ((win.screen.width = to), listeners.forEach((cb) => cb())) };
+    return { win, resize: (to: number) => ((win.outerWidth = to), listeners.forEach((cb) => cb())) };
   }
 
   let doc: Document;
@@ -227,26 +227,30 @@ describe("widenViewport", () => {
     expect(content()).toBe(desktopViewport(360));
   });
 
-  it("keeps it when Discord writes the tag again, and gives Discord's back on a screen wide enough", async () => {
+  it("keeps it when Discord writes the tag again, and gives Discord's back in a view wide enough", async () => {
     doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
-    const { win, turn } = viewportWindow(360);
+    const { win, resize } = viewportWindow(360);
     widenViewport(doc, win);
     expect(content()).toBe(desktopViewport(360));
     doc.querySelector("meta")!.setAttribute("content", OWN);
     await flush();
     expect(content()).toBe(desktopViewport(360));
-    turn(800);
+    resize(800);
     expect(content()).toBe(OWN);
-    turn(360);
+    resize(360);
     expect(content()).toBe(desktopViewport(360));
   });
 
-  it("adds a tag where the page has none, and leaves a wide screen's tag alone", () => {
+  it("adds a tag where the page has none, and leaves a wide view's tag alone, and one not laid out yet", () => {
     widenViewport(doc, viewportWindow(360).win);
     expect(content()).toBe(desktopViewport(360));
     doc = document.implementation.createHTMLDocument("Discord");
     doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
     widenViewport(doc, viewportWindow(1024).win);
+    expect(content()).toBe(OWN);
+    doc = document.implementation.createHTMLDocument("Discord");
+    doc.head.innerHTML = `<meta name="viewport" content="${OWN}">`;
+    widenViewport(doc, viewportWindow(0).win);
     expect(content()).toBe(OWN);
   });
 

@@ -132,7 +132,7 @@ class DiscordView(
         settings.loadWithOverviewMode = desktopSite
         // Discord asks for the device width's layout, too narrow for its desktop one: a wider one, scaled to fit.
         viewportScript?.remove()
-        viewportScript = if (desktopSite) WebViewCompat.addDocumentStartJavaScript(view, asset("web/mobile/discord-viewport.js"), setOf(DiscordPolicy.ORIGIN)) else null
+        viewportScript = if (desktopSite && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(view, asset("web/mobile/discord-viewport.js"), setOf(DiscordPolicy.ORIGIN)) else null
         if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             // The WebView's own client hints, kept before any change, to go back to.
             val own = ownMetadata ?: WebSettingsCompat.getUserAgentMetadata(settings).also { ownMetadata = it }

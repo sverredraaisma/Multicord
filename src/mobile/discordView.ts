@@ -154,26 +154,28 @@ export function watchMedia(win: Window, eventName: string): void {
  */
 export const DESKTOP_MIN_WIDTH = 720;
 
-/** The viewport the desktop site asks for on a screen `screenWidth` CSS pixels wide; null where the device's own fits. */
-export function desktopViewport(screenWidth: number): string | null {
-  if (!(screenWidth > 0) || screenWidth >= DESKTOP_MIN_WIDTH) return null;
-  const scale = Math.round((screenWidth / DESKTOP_MIN_WIDTH) * 1000) / 1000;
+/** The viewport the desktop site asks for in a view `viewWidth` CSS pixels wide; null where the device's own fits. */
+export function desktopViewport(viewWidth: number): string | null {
+  if (!(viewWidth > 0) || viewWidth >= DESKTOP_MIN_WIDTH) return null;
+  const scale = Math.round((viewWidth / DESKTOP_MIN_WIDTH) * 1000) / 1000;
   return `width=${DESKTOP_MIN_WIDTH}, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=3`;
 }
 
 /**
  * The desktop site's layout width (native code's document-start script, only while "Desktop site" is on):
- * Discord's viewport tag is set to DESKTOP_MIN_WIDTH where the screen is narrower, and kept so when Discord
- * writes it again or the phone turns (in landscape the device's width may fit, and Discord's own tag stays).
+ * Discord's viewport tag is set to DESKTOP_MIN_WIDTH where the view is narrower, and kept so when Discord
+ * writes it again or the view changes size (the phone turns, or the view moves to Android Auto's screen, where
+ * the device's width may fit and Discord's own tag comes back). The view's width is outerWidth, which no
+ * viewport tag changes (a view not laid out yet has none: Discord's tag stays until it has).
  * Only the page's viewport tag is touched; a browser API only, nothing of Discord's.
  */
 export function widenViewport(doc: Document, win: Window): boolean {
   if (!isDiscordTop(win)) return false;
-  // Discord's own content, to put back where the screen is wide enough.
+  // Discord's own content, to put back where the view is wide enough.
   let own: string | null = null;
   let ours: string | null = null;
   const apply = (): void => {
-    const wanted = desktopViewport(win.screen?.width ?? 0);
+    const wanted = desktopViewport(win.outerWidth);
     let meta = doc.querySelector<HTMLMetaElement>('meta[name="viewport"]');
     if (!meta) {
       if (!wanted || !doc.head) return;
@@ -195,8 +197,7 @@ export function widenViewport(doc: Document, win: Window): boolean {
     const meta = doc.querySelector('meta[name="viewport"]');
     if (meta) observer.observe(meta, { attributes: true, attributeFilter: ["content"] });
   });
-  win.addEventListener("orientationchange", apply);
-  win.screen?.orientation?.addEventListener?.("change", apply);
+  win.addEventListener("resize", apply);
   apply();
   return true;
 }
