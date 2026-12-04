@@ -13,6 +13,8 @@ androidx.webkit 1.17.1 (https://developer.android.com/jetpack/androidx/releases/
   Apache License 2.0.
 androidx.browser 1.8.0 (https://developer.android.com/jetpack/androidx/releases/browser), with the androidx
   libraries it depends on. Apache License 2.0.
+androidx.car.app 1.7.0 (https://developer.android.com/jetpack/androidx/releases/car-app), the Car App Library
+  for Android Auto, with the androidx libraries it depends on. Apache License 2.0.
 OkHttp 4.12.0 and Okio (https://square.github.io/okhttp/)
   Copyright Square, Inc. Apache License 2.0.
 kotlinx.serialization 1.9.0 (https://github.com/Kotlin/kotlinx.serialization)

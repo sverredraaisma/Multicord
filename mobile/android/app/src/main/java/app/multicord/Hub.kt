@@ -81,6 +81,9 @@ class Hub(private val app: Context) : EngineUi, WebClientView.Ui {
 
         /** The theme setting ("system", "light" or "dark"): the screen behind the pages and the system bars follow it. */
         fun theme(theme: String)
+
+        /** Whether the pages are on the other screen now (the car's or the phone's), so this one says where they are. */
+        fun elsewhere(away: Boolean) {}
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -92,7 +95,12 @@ class Hub(private val app: Context) : EngineUi, WebClientView.Ui {
     private val instances = LinkedHashMap<String, Instance>()
     private val shellContext = MutableContextWrapper(app)
     private var shell: ShellHost? = null
+    /** The screen showing the pages now: the car's while the phone's activity is not in front, the phone's otherwise. */
     private var screen: Screen? = null
+    /** The phone's activity and its context, while it exists. */
+    private var phone: Pair<Screen, Context>? = null
+    /** Android Auto's screen (car/CarScreen) and its display's context, while the car shows its surface. */
+    private var car: Pair<Screen, Context>? = null
     private var shown: String? = null
     private var overlay = false
     private var appVisible = false
@@ -147,25 +155,56 @@ class Hub(private val app: Context) : EngineUi, WebClientView.Ui {
     // The activity ----------------------------------------------------------------------------------------
 
     fun attach(screen: Screen, activity: Context) {
-        this.screen = screen
-        screen.inCall(callsByInstance.values.firstOrNull { it.inChatView })
+        phone = screen to activity
         screen.theme(theme)
-        shellContext.baseContext = activity
-        for (instance in instances.values) instance.context.baseContext = activity
-        place()
+        chooseScreen()
     }
 
     fun detach(screen: Screen) {
-        if (this.screen !== screen) return
-        screen.place(null, null, true)
-        this.screen = null
-        shellContext.baseContext = app
-        for (instance in instances.values) instance.context.baseContext = app
+        if (phone?.first !== screen) return
+        phone = null
+        chooseScreen()
+    }
+
+    /** Android Auto's screen is up: it shows the pages whenever the phone's activity is not in front. */
+    fun attachCar(screen: Screen, display: Context) {
+        car = screen to display
+        screen.theme(theme)
+        chooseScreen()
+    }
+
+    fun detachCar(screen: Screen) {
+        if (car?.first !== screen) return
+        car = null
+        chooseScreen()
+    }
+
+    /**
+     * Which screen shows the pages (WebViews have one window at a time): the phone's activity while it is in
+     * front or there is no car, the car's otherwise. The other is told so; the views move, with the screen's
+     * context as theirs (pickers, selects, the display they draw for).
+     */
+    private fun chooseScreen() {
+        val phone = phone
+        val car = car
+        val next = if (car == null || (phone != null && appVisible)) phone else car
+        if (next?.first === screen) return
+        screen?.place(null, null, true)
+        screen = next?.first
+        phone?.first?.elsewhere(next != null && next !== phone)
+        car?.first?.elsewhere(next !== car)
+        val context = next?.second ?: app
+        shellContext.baseContext = context
+        for (instance in instances.values) instance.context.baseContext = context
+        val shown = next?.first ?: return
+        shown.inCall(callsByInstance.values.firstOrNull { it.inChatView })
+        place()
     }
 
     fun setAppVisible(visible: Boolean) {
         appVisible = visible
         if (booted) event("appVisible", "visible" to JsonPrimitive(visible))
+        chooseScreen()
     }
 
     /**
@@ -261,11 +300,12 @@ class Hub(private val app: Context) : EngineUi, WebClientView.Ui {
                 instance.media = limit
                 instance.view?.mediaAutoLoad(limit)
             }
-            // Every chat view, now and when made, and the screen.
+            // Every chat view, now and when made, and the screens.
             "theme" -> {
                 theme = text("theme")
                 for (instance in instances.values) instance.view?.theme(theme)
-                screen?.theme(theme)
+                phone?.first?.theme(theme)
+                car?.first?.theme(theme)
             }
             "notify" -> {
                 val id = text("instance")
@@ -312,11 +352,12 @@ class Hub(private val app: Context) : EngineUi, WebClientView.Ui {
     fun quit() {
         booted = false
         for (id in instances.keys.toList()) stop(id)
-        screen?.let {
-            it.place(null, null, true)
-            it.close()
-        }
+        screen?.place(null, null, true)
+        phone?.first?.close()
+        car?.first?.close()
         screen = null
+        phone = null
+        car = null
         shell?.destroy()
         shell = null
         usbCamera?.shutdown()

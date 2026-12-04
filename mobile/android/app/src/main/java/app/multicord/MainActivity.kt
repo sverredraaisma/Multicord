@@ -26,6 +26,7 @@ import android.window.OnBackInvokedDispatcher
 import androidx.browser.customtabs.CustomTabsIntent
 import app.multicord.background.NotificationTarget
 import app.multicord.call.Call
+import app.multicord.shell.ScreenLayout
 import app.multicord.shell.Theme
 
 /**
@@ -34,8 +35,7 @@ import app.multicord.shell.Theme
  * running when this activity goes away.
  */
 class MainActivity : Activity(), Hub.Screen {
-    private lateinit var root: FrameLayout
-    private lateinit var viewArea: FrameLayout
+    private lateinit var layout: ScreenLayout
     private var hub: Hub? = null
     /** The open document picker's caller; one picker at a time. */
     private var picking: ((List<String>) -> Unit)? = null
@@ -62,13 +62,10 @@ class MainActivity : Activity(), Hub.Screen {
         }
         // Inspecting pages over adb, in debug builds only.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        root = FrameLayout(this).apply {
-            fitsSystemWindows = true
-            setBackgroundColor(BACKGROUND)
-        }
-        viewArea = FrameLayout(this)
-        root.addView(viewArea, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = barHeight() })
-        setContentView(root)
+        layout = ScreenLayout(this, "Multicord is on the car screen.")
+        layout.root.fitsSystemWindows = true
+        layout.root.setBackgroundColor(BACKGROUND)
+        setContentView(layout.root)
         paintTheme()
         val hub = app.hub()
         this.hub = hub
@@ -83,31 +80,9 @@ class MainActivity : Activity(), Hub.Screen {
         }
     }
 
-    /** The shell page's bar: 56 dp, as its CSS (--bar) has it. */
-    private fun barHeight() = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 56f, resources.displayMetrics).toInt()
+    override fun place(shell: WebView?, view: WebView?, shellFull: Boolean) = layout.place(shell, view, shellFull)
 
-    override fun place(shell: WebView?, view: WebView?, shellFull: Boolean) {
-        for (i in viewArea.childCount - 1 downTo 0) if (viewArea.getChildAt(i) !== view) viewArea.removeViewAt(i)
-        if (view != null && view.parent !== viewArea) {
-            (view.parent as? ViewGroup)?.removeView(view)
-            viewArea.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-        // Under the open drawer the chat view is out of a screen reader's reach, as the shell page's own parts are.
-        view?.importantForAccessibility = if (shellFull) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        for (i in root.childCount - 1 downTo 0) {
-            val child = root.getChildAt(i)
-            if (child !== viewArea && child !== shell) root.removeViewAt(i)
-        }
-        if (shell == null) return
-        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (shellFull) ViewGroup.LayoutParams.MATCH_PARENT else barHeight())
-        if (shell.parent !== root) {
-            (shell.parent as? ViewGroup)?.removeView(shell)
-            // Above the chat view: its bar, and its drawer over the view.
-            root.addView(shell, params)
-        } else {
-            shell.layoutParams = params
-        }
-    }
+    override fun elsewhere(away: Boolean) = layout.elsewhere(away)
 
     override fun theme(theme: String) {
         this.theme = theme
@@ -122,10 +97,10 @@ class MainActivity : Activity(), Hub.Screen {
 
     /** The screen behind the pages, and the system bars' icons, as the theme setting says. */
     private fun paintTheme() {
-        if (!::root.isInitialized) return
+        if (!::layout.isInitialized) return
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val dark = Theme.isDark(theme, night)
-        root.setBackgroundColor(Theme.background(dark))
+        layout.paint(dark)
         if (Build.VERSION.SDK_INT >= 30) {
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)

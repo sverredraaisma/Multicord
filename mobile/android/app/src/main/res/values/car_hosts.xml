@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Multicord for Android. Copyright (C) 2026 Multicord contributors. AGPL-3.0-or-later. -->
+<resources>
+    <!-- The hosts a release build's Android Auto service answers (car/MulticordCarAppService): Android Auto on the
+         phone, by its signing certificates' SHA-256 digests, as the Car App Library's own sample list
+         (androidx.car.app 1.7.0, hosts_allowlist_sample) names them. Not Android Automotive's template host:
+         Multicord does not run on cars' own systems. -->
+    <string-array name="car_hosts" translatable="false">
+        <item>fdb00c43dbde8b51cb312aa81d3b5fa17713adb94b28f598d77f8eb89daceedf,com.google.android.projection.gearhead</item>
+        <item>70811a3eacfd2e83e18da9bfede52df16ce91f2e69a44d21f18ab66991130771,com.google.android.projection.gearhead</item>
+        <item>1975b2f17177bc89a5dff31f9e64a6cae281a53dc1d1d59b1d147fe1c82afa00,com.google.android.projection.gearhead</item>
+    </string-array>
+</resources>

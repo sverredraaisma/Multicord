@@ -29,6 +29,10 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- "Start with your phone" (off by default): BootReceiver starts ConnectionService after a reboot or an update. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android Auto (car/CarScreen): a navigation-category app may draw on the car screen's map surface, where
+         the pages are shown while the phone's screen is not on Multicord. -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <application
         android:name=".MulticordApp"
@@ -98,5 +102,24 @@
                 <data android:scheme="${applicationId}.sso" />
             </intent-filter>
         </activity>
+
+        <!-- Android Auto's entry point. The navigation category: only navigation apps may draw on the car's
+             screen, and the head unit this is for cannot tell whether the vehicle moves (README, "Android Auto"). -->
+        <!-- Exported with no permission, as Android Auto binds to it; the service's HostValidator checks who did. -->
+        <service
+            android:name=".car.MulticordCarAppService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
     </application>
 </manifest>

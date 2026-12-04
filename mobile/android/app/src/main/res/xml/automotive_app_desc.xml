@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Multicord for Android. Copyright (C) 2026 Multicord contributors. AGPL-3.0-or-later. -->
+<!-- Android Auto: a Car App Library app (car/MulticordCarAppService). -->
+<automotiveApp>
+    <uses name="template" />
+</automotiveApp>
